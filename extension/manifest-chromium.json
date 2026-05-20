@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "SPECTRE Evidence Capture",
+  "version": "1.0.0",
+  "description": "Forensic web evidence capture for OSINT investigations. Daubert-compliant. Cross-browser.",
+
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "webRequest",
+    "webNavigation",
+    "storage",
+    "nativeMessaging",
+    "notifications"
+  ],
+
+  "host_permissions": [
+    "<all_urls>"
+  ],
+
+  "background": {
+    "service_worker": "background.js"
+  },
+
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/spectre-16.png",
+      "32": "icons/spectre-32.png",
+      "48": "icons/spectre-48.png"
+    },
+    "default_title": "SPECTRE — Evidence Capture"
+  },
+
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+
+  "icons": {
+    "16": "icons/spectre-16.png",
+    "32": "icons/spectre-32.png",
+    "48": "icons/spectre-48.png",
+    "128": "icons/spectre-128.png"
+  },
+
+  "commands": {
+    "capture-page": {
+      "suggested_key": { "default": "Ctrl+Shift+E" },
+      "description": "Capture current page"
+    },
+    "capture-screenshot": {
+      "suggested_key": { "default": "Ctrl+Shift+S" },
+      "description": "Screenshot current page"
+    }
+  },
+
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

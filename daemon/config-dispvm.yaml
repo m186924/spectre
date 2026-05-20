@@ -1,0 +1,81 @@
+# SPECTRE Configuration — Disposable VM Profile
+# ================================================
+# Use this config in DispVMs (Tor investigations, one-off research).
+# Key difference: IMMEDIATE export mode — every capture exports to sys-evi
+# instantly because the VM will be destroyed when closed.
+
+operator:
+  name: "Ethan Whitaker"
+  badge_id: "EW-001"
+  organization: "Private Investigation"
+
+case:
+  case_id: ""
+  case_name: ""
+  classification: "UNCLASSIFIED"
+
+paths:
+  evidence_root: "~/spectre/evidence"
+  database: "~/spectre/evidence/spectre.db"
+  audit_log: "~/spectre/evidence/audit.jsonl"
+  warc_dir: "~/spectre/evidence/warc"
+  screenshots_dir: "~/spectre/evidence/screenshots"
+  exports_dir: "~/spectre/evidence/exports"
+
+hashing:
+  primary: "sha256"
+  secondary: "sha512"
+  chain_algorithm: "sha256"
+
+capture:
+  passive_mode: true
+  warc_enabled: true
+  screenshot_enabled: true
+  mhtml_enabled: true
+  dom_snapshot: true
+  max_capture_size: 52428800
+  exclude_patterns:
+    - "^about:"
+    - "^chrome:"
+    - "^moz-extension:"
+    - "^file:///usr/share"
+    - "^qubes://"
+  tor:
+    preserve_circuit_info: true
+    redact_circuit_ips: true
+
+export:
+  auto_export: true
+  # CRITICAL: Immediate mode for DispVMs — don't lose evidence on VM destroy
+  export_mode: "immediate"
+  batch_interval: 60
+  target_vm: "sys-evi"
+  qrexec_service: "qubes.EvidenceExport"
+  compress: true
+
+native_messaging:
+  socket_path: "/tmp/spectre-native.sock"
+  allowed_extensions:
+    - "spectre-capture@investigator.local"
+
+tray:
+  show_capture_count: true
+  notification_on_capture: false
+  hotkey: "Ctrl+Shift+E"
+
+logging:
+  level: "INFO"
+  daemon_log: "~/spectre/spectre-daemon.log"
+
+timestamp:
+  tsa_enabled: false
+  use_utc: true
+
+cjis:
+  enabled: false
+  authentication: false
+  encrypt_at_rest: false
+  session_timeout: 1800
+  encryption_passphrase: ""
+  max_failed_attempts: 5
+  lockout_duration: 1800

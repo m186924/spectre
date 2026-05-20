@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      width: 360px;
+      font-family: 'Segoe UI', -apple-system, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #1a1f2e 0%, #0f1117 100%);
+      border-bottom: 1px solid #1e293b;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .title { font-weight: 600; font-size: 15px; letter-spacing: 1.5px; }
+    .subtitle { font-size: 10px; color: #64748b; letter-spacing: 0.5px; }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .status-dot.active { background: #10b981; }
+    .status-dot.inactive { background: #6b7280; animation: none; }
+    .status-dot.error { background: #ef4444; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .section {
+      padding: 12px 16px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .section-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #64748b;
+      margin-bottom: 8px;
+    }
+
+    .case-info {
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .case-id {
+      font-family: 'Consolas', 'Fira Code', monospace;
+      color: #10b981;
+      font-size: 12px;
+    }
+
+    .case-name {
+      color: #e2e8f0;
+      font-weight: 500;
+      margin-top: 2px;
+    }
+
+    .no-case {
+      color: #f59e0b;
+      font-style: italic;
+      font-size: 12px;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+    }
+
+    .toggle-label {
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toggle {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      cursor: pointer;
+    }
+
+    .toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #374151;
+      border-radius: 22px;
+      transition: 0.2s;
+    }
+
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .toggle input:checked + .toggle-slider {
+      background: #10b981;
+    }
+
+    .toggle input:checked + .toggle-slider::before {
+      transform: translateX(18px);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #10b981;
+      font-family: 'Consolas', monospace;
+    }
+
+    .stat-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      color: #64748b;
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #2d3748;
+      border-radius: 6px;
+      background: #1a1f2e;
+      color: #e2e8f0;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .btn:hover { background: #2d3748; border-color: #475569; }
+
+    .btn-capture {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: #10b981;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-capture:hover { background: linear-gradient(135deg, #059669, #047857); }
+
+    .btn-export {
+      background: #1e40af;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+
+    .btn-export:hover { background: #1d4ed8; }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .case-form {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .case-form.visible { display: flex; }
+
+    .case-form input {
+      background: #0f1117;
+      border: 1px solid #2d3748;
+      border-radius: 4px;
+      padding: 6px 10px;
+      color: #e2e8f0;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .case-form input:focus { border-color: #10b981; }
+
+    .footer {
+      padding: 8px 16px;
+      text-align: center;
+      font-size: 10px;
+      color: #475569;
+    }
+
+    .chain-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: monospace;
+    }
+
+    .chain-ok { color: #10b981; }
+    .chain-fail { color: #ef4444; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">S</div>
+      <div>
+        <div class="title">SPECTRE</div>
+        <div class="subtitle">Evidence Capture</div>
+      </div>
+    </div>
+    <div class="status-dot" id="statusDot"></div>
+  </div>
+
+  <!-- Case Info -->
+  <div class="section">
+    <div class="section-label">Active Case</div>
+    <div class="case-info">
+      <div id="caseDisplay">
+        <div class="no-case">No active case — create one below</div>
+      </div>
+    </div>
+    <div class="case-form" id="caseForm">
+      <input type="text" id="newCaseId" placeholder="Case ID (e.g., CASE-2026-001)">
+      <input type="text" id="newCaseName" placeholder="Case name">
+      <div class="btn-row">
+        <button class="btn" id="btnCreateCase">Create Case</button>
+        <button class="btn" id="btnCancelCase" style="color:#94a3b8">Cancel</button>
+      </div>
+    </div>
+    <button class="btn" id="btnNewCase" style="margin-top:8px">+ New Case</button>
+  </div>
+
+  <!-- Capture Controls -->
+  <div class="section">
+    <div class="section-label">Capture Controls</div>
+    <div class="controls">
+      <div class="toggle-row">
+        <span class="toggle-label">⚡ Master Enable</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggleMaster">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">🔄 Passive Capture</span>
+        <label class="toggle">
+          <input type="checkbox" id="togglePassive">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="section">
+    <div class="controls">
+      <button class="btn btn-capture" id="btnCapture">📸 Capture This Page</button>
+      <div class="btn-row">
+        <button class="btn" id="btnScreenshot">🖼️ Screenshot Only</button>
+        <button class="btn btn-export" id="btnExport">📤 Export to sys-evi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="section">
+    <div class="section-label">Session Statistics</div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-value" id="statTotal">0</div>
+        <div class="stat-label">Captured</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-value" id="statPending">0</div>
+        <div class="stat-label">Pending</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-value" id="statCases">0</div>
+        <div class="stat-label">Cases</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chain Integrity -->
+  <div class="section">
+    <div class="section-label">Audit Chain</div>
+    <div class="chain-status" id="chainStatus">
+      <span>⏳</span> <span>Checking integrity...</span>
+    </div>
+    <button class="btn" id="btnVerify" style="margin-top:8px">🔗 Verify Chain</button>
+  </div>
+
+  <div class="footer">
+    SPECTRE v1.0.0 · Daubert-Compliant Evidence Capture
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

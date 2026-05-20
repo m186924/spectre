@@ -1,0 +1,198 @@
+#!/bin/bash
+# SPECTRE qrexec Service Handler — Evidence Receiver
+# ====================================================
+#
+# This script runs in sys-evi as a qrexec service.
+# It receives evidence packages from investigation VMs,
+# validates integrity, and stores them in the evidence vault.
+#
+# Install in sys-evi template:
+#   /etc/qubes-rpc/qubes.EvidenceExport
+#
+# The script reads a tar.gz package from stdin (piped by qrexec),
+# validates it, extracts it, and logs the receipt.
+
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+EVIDENCE_VAULT="${HOME}/evidence-vault"
+INTAKE_DIR="${EVIDENCE_VAULT}/intake"
+CASES_DIR="${EVIDENCE_VAULT}/cases"
+RECEIPT_LOG="${EVIDENCE_VAULT}/receipt-log.jsonl"
+TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+RECEIVE_ID=$(uuidgen 2>/dev/null || python3 -c "import uuid; print(uuid.uuid4())")
+SOURCE_VM="${QREXEC_REMOTE_DOMAIN:-unknown}"
+
+# ---------------------------------------------------------------------------
+# Setup
+# ---------------------------------------------------------------------------
+
+mkdir -p "${INTAKE_DIR}" "${CASES_DIR}"
+
+# Create temp directory for this receipt
+WORK_DIR=$(mktemp -d "${INTAKE_DIR}/recv-XXXXXX")
+PACKAGE="${WORK_DIR}/incoming.tar.gz"
+
+# ---------------------------------------------------------------------------
+# Receive Package from stdin
+# ---------------------------------------------------------------------------
+
+# qrexec pipes the file contents to stdin
+cat > "${PACKAGE}"
+
+# Verify we received something
+if [ ! -s "${PACKAGE}" ]; then
+    echo "ERROR: Empty package received" >&2
+    rm -rf "${WORK_DIR}"
+    exit 1
+fi
+
+# Compute hash of received package
+PKG_SHA256=$(sha256sum "${PACKAGE}" | awk '{print $1}')
+PKG_SHA512=$(sha512sum "${PACKAGE}" | awk '{print $1}')
+PKG_SIZE=$(stat -c%s "${PACKAGE}")
+
+echo "Received package: ${PKG_SIZE} bytes, SHA-256: ${PKG_SHA256:0:16}..."
+
+# ---------------------------------------------------------------------------
+# Extract and Validate
+# ---------------------------------------------------------------------------
+
+EXTRACT_DIR="${WORK_DIR}/extracted"
+mkdir -p "${EXTRACT_DIR}"
+
+tar -xzf "${PACKAGE}" -C "${EXTRACT_DIR}" 2>/dev/null || {
+    echo "ERROR: Failed to extract package" >&2
+
+    # Log the failed receipt
+    cat >> "${RECEIPT_LOG}" <<EOF
+{"receive_id":"${RECEIVE_ID}","timestamp":"${TIMESTAMP}","source_vm":"${SOURCE_VM}","status":"FAILED","error":"extraction_failed","package_sha256":"${PKG_SHA256}","package_size":${PKG_SIZE}}
+EOF
+    rm -rf "${WORK_DIR}"
+    exit 1
+}
+
+# Find the manifest
+MANIFEST=$(find "${EXTRACT_DIR}" -name "manifest.json" -type f | head -1)
+
+if [ -z "${MANIFEST}" ]; then
+    echo "ERROR: No manifest.json found in package" >&2
+
+    cat >> "${RECEIPT_LOG}" <<EOF
+{"receive_id":"${RECEIVE_ID}","timestamp":"${TIMESTAMP}","source_vm":"${SOURCE_VM}","status":"FAILED","error":"no_manifest","package_sha256":"${PKG_SHA256}","package_size":${PKG_SIZE}}
+EOF
+    rm -rf "${WORK_DIR}"
+    exit 1
+fi
+
+# Parse manifest for export ID and case context
+EXPORT_ID=$(python3 -c "
+import json, sys
+with open('${MANIFEST}') as f:
+    m = json.load(f)
+print(m.get('export_id', 'unknown'))
+" 2>/dev/null || echo "unknown")
+
+EVIDENCE_COUNT=$(python3 -c "
+import json
+with open('${MANIFEST}') as f:
+    m = json.load(f)
+print(m.get('evidence_count', 0))
+" 2>/dev/null || echo "0")
+
+CASE_ID=$(python3 -c "
+import json
+with open('${MANIFEST}') as f:
+    m = json.load(f)
+print(m.get('case_id', 'UNASSIGNED'))
+" 2>/dev/null || echo "UNASSIGNED")
+
+MANIFEST_SOURCE_VM=$(python3 -c "
+import json
+with open('${MANIFEST}') as f:
+    m = json.load(f)
+print(m.get('source_vm', 'unknown'))
+" 2>/dev/null || echo "unknown")
+
+OPERATOR=$(python3 -c "
+import json
+with open('${MANIFEST}') as f:
+    m = json.load(f)
+print(m.get('operator', 'unknown'))
+" 2>/dev/null || echo "unknown")
+
+echo "Export ID:   ${EXPORT_ID}"
+echo "Case ID:     ${CASE_ID}"
+echo "Source VM:   ${SOURCE_VM}"
+echo "Operator:    ${OPERATOR}"
+echo "Evidence:    ${EVIDENCE_COUNT} items"
+
+# ---------------------------------------------------------------------------
+# Run verification script if present
+# ---------------------------------------------------------------------------
+
+VERIFY_SCRIPT=$(find "${EXTRACT_DIR}" -name "verify.sh" -type f | head -1)
+VERIFY_RESULT="not_run"
+
+if [ -n "${VERIFY_SCRIPT}" ] && [ -x "${VERIFY_SCRIPT}" ]; then
+    VERIFY_DIR=$(dirname "${VERIFY_SCRIPT}")
+    pushd "${VERIFY_DIR}" > /dev/null
+    if bash verify.sh > /dev/null 2>&1; then
+        VERIFY_RESULT="PASS"
+        echo "Verification: PASS"
+    else
+        VERIFY_RESULT="FAIL"
+        echo "WARNING: Verification FAILED — evidence may be corrupted" >&2
+    fi
+    popd > /dev/null
+fi
+
+# ---------------------------------------------------------------------------
+# Store in Evidence Vault
+# ---------------------------------------------------------------------------
+
+# Organize by: case → source VM → date → export ID
+# This keeps multi-VM investigations cleanly separated while grouping
+# all evidence for a case together.
+#
+# Example: cases/CASE-001/whonix-tor/2026/03/29/<export-id>/
+#          cases/CASE-001/work-osint/2026/03/29/<export-id>/
+#          cases/CASE-001/blackarch-recon/2026/03/29/<export-id>/
+
+# Sanitize case_id and source VM for safe directory names
+SAFE_CASE=$(echo "${CASE_ID}" | tr -c 'A-Za-z0-9._-' '_')
+SAFE_SOURCE=$(echo "${SOURCE_VM}" | tr -c 'A-Za-z0-9._-' '_')
+DATE_DIR=$(date -u +"%Y/%m/%d")
+DEST_DIR="${CASES_DIR}/${SAFE_CASE}/${SAFE_SOURCE}/${DATE_DIR}/${EXPORT_ID}"
+mkdir -p "${DEST_DIR}"
+
+# Move extracted contents
+INNER_DIR=$(find "${EXTRACT_DIR}" -mindepth 1 -maxdepth 1 -type d | head -1)
+if [ -n "${INNER_DIR}" ]; then
+    mv "${INNER_DIR}"/* "${DEST_DIR}/" 2>/dev/null || true
+fi
+
+# Also keep the original package for forensic completeness
+mv "${PACKAGE}" "${DEST_DIR}/original-package.tar.gz"
+
+# ---------------------------------------------------------------------------
+# Write Receipt Log (chain-of-custody event on receiving end)
+# ---------------------------------------------------------------------------
+
+cat >> "${RECEIPT_LOG}" <<EOF
+{"receive_id":"${RECEIVE_ID}","timestamp":"${TIMESTAMP}","source_vm":"${SOURCE_VM}","case_id":"${CASE_ID}","operator":"${OPERATOR}","export_id":"${EXPORT_ID}","evidence_count":${EVIDENCE_COUNT},"status":"RECEIVED","verification":"${VERIFY_RESULT}","package_sha256":"${PKG_SHA256}","package_sha512":"${PKG_SHA512}","package_size":${PKG_SIZE},"stored_path":"${DEST_DIR}"}
+EOF
+
+# ---------------------------------------------------------------------------
+# Cleanup
+# ---------------------------------------------------------------------------
+
+rm -rf "${WORK_DIR}"
+
+echo "Evidence stored: ${DEST_DIR}"
+echo "Receipt ID: ${RECEIVE_ID}"
+
+exit 0

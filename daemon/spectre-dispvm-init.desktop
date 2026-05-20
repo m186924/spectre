@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SPECTRE DispVM Auto-Init
+Exec=bash /home/user/spectre/daemon/spectre-dispvm-init.sh
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+Comment=SPECTRE evidence capture — auto-init for disposable VMs

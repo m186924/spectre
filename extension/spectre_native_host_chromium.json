@@ -1,0 +1,9 @@
+{
+  "name": "spectre_native_host",
+  "description": "SPECTRE Evidence Capture daemon bridge",
+  "path": "/usr/local/bin/spectre-native-host",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://EXTENSION_ID_PLACEHOLDER/"
+  ]
+}

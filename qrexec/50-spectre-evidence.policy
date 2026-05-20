@@ -1,0 +1,36 @@
+# SPECTRE qrexec Policy — Evidence Export
+# =========================================
+#
+# Install in dom0: /etc/qubes/policy.d/50-spectre-evidence.policy
+#
+# This policy governs evidence transfer from investigation VMs to sys-evi.
+# Only explicitly listed investigation VMs can export evidence.
+# sys-evi CANNOT initiate transfers (one-way only).
+#
+# Adjust VM names below to match your QubesOS investigation topology.
+
+# -----------------------------------------------------------------------
+# POLICY: Allow investigation VMs to export to sys-evi
+# -----------------------------------------------------------------------
+
+# Persistent investigation VMs
+qubes.EvidenceExport    +   work-osint      sys-evi     allow
+qubes.EvidenceExport    +   research        sys-evi     allow
+qubes.EvidenceExport    +   cases           sys-evi     allow
+
+# Disposable VMs (Tor investigations)
+qubes.EvidenceExport    +   @dispvm         sys-evi     allow
+
+# Any tagged investigation VM (alternative approach)
+# Tag VMs with: qvm-tags <vmname> add investigation
+# qubes.EvidenceExport  + @tag:investigation sys-evi   allow
+
+# -----------------------------------------------------------------------
+# DENY: Everything else
+# -----------------------------------------------------------------------
+
+# Deny sys-evi from sending anywhere (it only receives)
+qubes.EvidenceExport    +   sys-evi         @anyvm      deny
+
+# Deny all other VM pairs
+qubes.EvidenceExport    +   @anyvm          @anyvm      deny

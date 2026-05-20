@@ -1,0 +1,119 @@
+# SPECTRE Configuration
+# QubesOS OSINT Evidence Capture System
+
+operator:
+  name: "Ethan Whitaker"
+  badge_id: "EW-001"
+  organization: "Private Investigation"
+
+case:
+  # Active case — set per investigation
+  case_id: ""
+  case_name: ""
+  classification: "UNCLASSIFIED"  # UNCLASSIFIED | FOUO | CONFIDENTIAL
+
+paths:
+  evidence_root: "~/spectre/evidence"
+  database: "~/spectre/evidence/spectre.db"
+  audit_log: "~/spectre/evidence/audit.jsonl"
+  warc_dir: "~/spectre/evidence/warc"
+  screenshots_dir: "~/spectre/evidence/screenshots"
+  exports_dir: "~/spectre/evidence/exports"
+
+hashing:
+  # Dual-hash for Daubert compliance
+  primary: "sha256"
+  secondary: "sha512"
+  # Hash the audit log chain
+  chain_algorithm: "sha256"
+
+capture:
+  # Passive mode: capture every page navigation automatically
+  passive_mode: true
+  # Capture full WARC (HTTP headers + body)
+  warc_enabled: true
+  # Capture rendered screenshot
+  screenshot_enabled: true
+  # Capture MHTML snapshot
+  mhtml_enabled: true
+  # Capture DOM snapshot
+  dom_snapshot: true
+  # Max page size before truncation (bytes) — 50MB
+  max_capture_size: 52428800
+  # Exclude patterns (regex) — internal Qubes pages, etc.
+  exclude_patterns:
+    - "^about:"
+    - "^chrome:"
+    - "^moz-extension:"
+    - "^file:///usr/share"
+    - "^qubes://"
+  # Tor-specific settings
+  tor:
+    preserve_circuit_info: true
+    # Do NOT resolve .onion to IP (operational security)
+    redact_circuit_ips: true
+
+export:
+  # Automatic export to sys-evi via qrexec
+  auto_export: true
+  # Export trigger: per-capture or batch
+  export_mode: "batch"  # "immediate" | "batch"
+  # Batch interval in seconds (300 = 5 min)
+  batch_interval: 300
+  # Target VM for qrexec transfer
+  target_vm: "sys-evi"
+  # qrexec service name
+  qrexec_service: "qubes.EvidenceExport"
+  # Compress before transfer
+  compress: true
+
+native_messaging:
+  # Socket for browser extension communication
+  socket_path: "/tmp/spectre-native.sock"
+  # Allowed extension IDs
+  allowed_extensions:
+    - "spectre-capture@investigator.local"
+
+tray:
+  # System tray icon behavior
+  show_capture_count: true
+  notification_on_capture: false  # Keep quiet during ops
+  # Hotkey for manual full-page capture
+  hotkey: "Ctrl+Shift+E"
+
+logging:
+  # Daemon log level (separate from audit log)
+  level: "INFO"
+  # Daemon operational log (NOT evidence — goes to sys-log)
+  daemon_log: "~/spectre/spectre-daemon.log"
+
+timestamp:
+  # RFC 3161 Timestamp Authority (optional, requires network)
+  tsa_enabled: false
+  tsa_url: "http://timestamp.digicert.com"
+  # Fallback: use system UTC
+  use_utc: true
+
+# ---------------------------------------------------------------------------
+# CJIS Security Policy Compliance (FBI CJIS v5.9.5)
+# ---------------------------------------------------------------------------
+# Enable for law enforcement / criminal justice deployments.
+# When enabled, SPECTRE enforces operator authentication, session timeouts,
+# FIPS 140-2 encryption at rest, and enhanced security audit logging.
+# Run 'spectre-cjis-assess' to generate a compliance self-assessment report.
+
+cjis:
+  # Master toggle — set true for CJIS-regulated environments
+  enabled: false
+  # Require operator passphrase before daemon accepts commands (5.6)
+  authentication: false
+  # AES-256-GCM encryption of evidence files at rest (5.8, 5.10)
+  encrypt_at_rest: false
+  # Inactivity timeout in seconds — minimum 1800 for CJIS 5.5.5
+  session_timeout: 1800
+  # Encryption passphrase for evidence at rest (set via setup wizard)
+  encryption_passphrase: ""
+  # Maximum failed login attempts before lockout (5.6.2.1.1)
+  max_failed_attempts: 5
+  # Lockout duration in seconds after max failures
+  lockout_duration: 1800
